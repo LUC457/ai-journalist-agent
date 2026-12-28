@@ -98,6 +98,7 @@ st.markdown(
     .stButton > button[kind="primary"], .stDownloadButton > button {
         border-radius: 9px; font-weight: 650;
     }
+    [data-testid^="stBaseButton-primary"] p { color: var(--paper); }
     a { color: var(--accent) !important; }
     </style>
     """,
