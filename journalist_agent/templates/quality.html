@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Quality | AI Journalist Agent{% endblock %}
+{% block main %}
+<div class="page-head"><h1>Quality</h1><p>How well the agent's statements hold up from story to story. Demo stories are left out.</p></div>
+{% if stories %}
+{% set total = stories|sum(attribute="evaluation.claims_total") %}
+{% set good = stories|sum(attribute="evaluation.claims_supported") %}
+<p class="verdict">{{ good }} of {{ total }} statements across {{ stories|length }} {{ "story" if stories|length == 1 else "stories" }} were backed by a source{% if total %} ({{ (100 * good / total)|round|int }}%){% endif %}.</p><br>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Quality by story"><table>
+  <thead><tr><th scope="col">Story</th><th scope="col">Statements backed</th><th scope="col" class="num">Faithful to sources</th><th scope="col" class="num">Clear</th><th scope="col" class="num">Words</th><th scope="col" class="num">Time</th></tr></thead>
+  <tbody>{% for s in stories %}{% set e = s.evaluation %}
+    <tr><td><a href="/stories/{{ s.id }}">{{ s.title }}</a><br><span class="soft small">{{ ui.when(s.created_at) }}</span></td>
+      <td>{{ e.claims_supported }} of {{ e.claims_total }}<svg class="meter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="8"/><rect width="{{ (100 * e.claims_supported / e.claims_total)|round|int if e.claims_total else 0 }}" height="8"/></svg></td>
+      <td class="num">{{ e.scores.factual_grounding ~ " / 5" if e.judge_used else "Not scored" }}</td><td class="num">{{ e.scores.readability_structure ~ " / 5" if e.judge_used else "Not scored" }}</td>
+      <td class="num">{{ "{:,}".format(e.word_count) }}</td><td class="num">{{ (e.latency_ms / 1000)|round|int }} s</td></tr>{% endfor %}
+  </tbody></table></div>
+{% else %}
+<div class="empty"><h2>Nothing to measure yet</h2><p>After your first live story, this page shows how many of its statements were backed by a source, and how the AI reviewer scored it.</p><a class="button button-main" href="/">Write a story</a></div>
+{% endif %}
+{% if legacy %}
+<br><details class="more"><summary>Scores from version 1 ({{ legacy|length }}) {{ ui.icon("chevron") }}</summary><div class="table-wrap"><table>
+  <thead><tr><th scope="col">Date</th><th scope="col">Format</th><th scope="col" class="num">Grounding</th><th scope="col" class="num">Citations</th><th scope="col" class="num">Words</th></tr></thead>
+  <tbody>{% for e in legacy|reverse %}<tr><td>{{ ui.when(e.evaluated_at) }}</td><td>{{ e.format.value }}</td><td class="num">{{ e.scores.factual_grounding }} / 5</td><td class="num">{{ e.citation_coverage_percent }}%</td><td class="num">{{ e.word_count }}</td></tr>{% endfor %}</tbody></table></div></details>
+{% endif %}
+{% endblock %}

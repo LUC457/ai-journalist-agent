@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Write a story | AI Journalist Agent{% endblock %}
+{% block main %}
+<div class="page-head">
+  <h1>Give it a topic. Get an article with its evidence.</h1>
+  <p>The agent researches the web, writes the story, then checks every statement against the page it came from.</p>
+</div>
+
+<div class="desk">
+  <form class="sheet brief" id="brief-form" novalidate>
+    <div class="notice notice-red" id="form-error" role="alert" tabindex="-1" hidden></div>
+    <div class="field">
+      <label for="topic">What is the story about?</label>
+      <textarea id="topic" name="topic" rows="3" maxlength="300" placeholder="Why are cities replacing diesel ferries with electric ones?" aria-describedby="topic-error">{{ brief.topic }}</textarea>
+      <p class="error" id="topic-error" hidden></p>
+    </div>
+
+    <fieldset class="group">
+      <legend>What kind of article?</legend>
+      <div class="choices">
+        {% set about = {"Breaking News Brief": "The newest fact first, short and quick", "Investigative Feature": "A question, the evidence, and what is unproven", "Analytical Explainer": "What happened, why, and what it means", "Executive Briefing": "The conclusion first, for busy readers"} %}
+        {% for item in formats %}
+        <label class="choice"><input type="radio" name="format" value="{{ item.value }}"{% if item == brief.format %} checked{% endif %}><span><strong>{{ item.value }}</strong><span>{{ about[item.value] }}</span></span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <div class="pair">
+      <div class="field">
+        <label for="category">Subject</label>
+        <select id="category" name="category">{% for item in categories %}<option{% if item == brief.category %} selected{% endif %}>{{ item.value }}</option>{% endfor %}</select>
+      </div>
+      <div class="field">
+        <label for="tone">Tone</label>
+        <select id="tone" name="tone">{% for item in tones %}<option{% if item == brief.tone %} selected{% endif %}>{{ item.value }}</option>{% endfor %}</select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="length">Length: about <output id="length-value" for="length">{{ brief.target_word_count }}</output> words</label>
+      <input type="range" id="length" name="target_word_count" min="300" max="1200" step="100" value="{{ brief.target_word_count }}">
+    </div>
+
+    <details class="more"{% if brief.notes or brief.source_urls %} open{% endif %}>
+      <summary>Add instructions or your own sources {{ ui.icon("chevron") }}</summary>
+      <div>
+        <div class="field">
+          <label for="notes">Instructions for the writer</label>
+          <textarea id="notes" name="notes" rows="3" maxlength="1500" aria-describedby="notes-hint notes-error">{{ brief.notes }}</textarea>
+          <p class="hint" id="notes-hint">The angle, the audience, or questions the article must answer.</p>
+          <p class="error" id="notes-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="source_urls">Links to read first</label>
+          <textarea id="source_urls" name="source_urls" rows="3" aria-describedby="source_urls-hint source_urls-error" placeholder="https://">{{ brief.source_urls|join("\n") }}</textarea>
+          <p class="hint" id="source_urls-hint">Up to 5 public web pages, one per line.</p>
+          <p class="error" id="source_urls-error" hidden></p>
+        </div>
+      </div>
+    </details>
+
+    {% if not has_model or not has_search %}
+    <div class="notice">
+      {% if not has_model %}
+      <p><strong>Live stories need {{ "two API keys, one for writing and one for searching" if not has_search else "a Gemini API key" }}.</strong> <a href="/settings">Add {{ "them" if not has_search else "it" }} in Settings</a>, or try the demo story first.</p>
+      {% else %}
+      <p><strong>Web search is off.</strong> <a href="/settings">Add a SerpAPI key</a> to search, or paste links above and the agent will write from those.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="row"><button class="button button-main" type="submit">Write the story</button><span class="hint">Usually takes one to three minutes.</span></div>
+  </form>
+
+  <aside class="aside">
+    <section>
+      <h2>How to read a finished story</h2>
+      <p class="sample"><span class="mark mark-supported">Road traffic produced 41 percent of the pollution.</span> <span class="mark mark-open">The new ferries will halve it.</span></p>
+      <ul class="sample-key">
+        <li><span class="is-blue">{{ ui.icon("check") }}</span><span><strong>Blue line:</strong> the source says this. Open the note to read the passage.</span></li>
+        <li><span class="is-red">{{ ui.icon("query") }}</span><span><strong>Red line:</strong> check this yourself. The note says why.</span></li>
+      </ul>
+      <button class="button" type="button" data-demo>Watch a demo story</button>
+      <p class="hint">No keys needed. Its town, people and sources are invented.</p>
+    </section>
+    {% if stories %}
+    <section>
+      <h2>Recent stories</h2>
+      <ul class="list">
+        {% for s in stories %}
+        <li><a class="entry" href="/stories/{{ s.id }}"><strong>{{ s.title }}</strong><span class="soft small">{{ ui.story_state(s) }}{% if s.mode == "demo" %} (demo){% endif %}</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

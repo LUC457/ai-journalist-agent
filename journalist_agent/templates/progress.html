@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ story.title }} | AI Journalist Agent{% endblock %}
+{% block main %}
+<div id="progress" data-story="{{ story.id }}" data-status="{{ story.status }}">
+  <div class="page-head">
+    <h1>{{ story.brief.topic }}</h1>
+    {% if story.status == "running" %}<p>You can leave this page. The story is saved as it goes.</p>{% endif %}
+  </div>
+
+  {% if story.mode == "demo" %}<div class="notice notice-demo"><p><strong>This is a demo.</strong> The sources and the writing were prepared in advance. No AI model or web search is being used. The checks are real.</p></div>{% endif %}
+
+  {% if story.status == "failed" %}
+  <div class="notice notice-red" role="alert">
+    <p><strong>{{ story.error.message }}</strong></p>
+    {% if story.error.hint %}<p>{{ story.error.hint }}</p>{% endif %}
+  </div>
+  {% elif story.status == "cancelled" %}
+  <div class="notice"><p><strong>You stopped this story.</strong> Nothing was written.</p></div>
+  {% endif %}
+
+  <ol class="stages" id="stages">
+    {% for row in progress %}
+    <li class="stage stage-{{ row.state }}" data-stage="{{ row.stage }}">
+      <span class="stage-dot">{% if row.state == "done" %}{{ ui.icon("check") }}{% else %}{{ loop.index }}{% endif %}</span>
+      <div><h2>{{ row.name }}</h2><div>{% for message in row.messages %}<p>{{ message }}</p>{% endfor %}</div></div>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="sr-status" id="live-status" role="status"></p>
+
+  <div class="row">
+    {% if story.status == "running" %}
+    <button class="button" type="button" data-cancel>{{ ui.icon("stop") }} Stop</button>
+    {% else %}
+      {% if story.mode == "demo" %}<button class="button button-main" type="button" data-demo>Run the demo again</button>
+      {% else %}<a class="button button-main" href="/?again={{ story.id }}">Edit the brief and try again</a>{% endif %}
+      {% if story.error and story.error.kind in ("invalid_key", "missing_key", "quota", "bad_model") %}<a class="button" href="/settings">Open Settings</a>{% endif %}
+      <button class="button button-plain" type="button" data-delete="{{ story.id }}">Delete</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if story.status != "running" and story.research and story.research.sources %}
+<section class="prose stack-tight">
+  <h2>Pages it tried to read</h2>
+  <ul class="bullets">{% for s in story.research.sources %}<li><a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title or s.domain }}</a>{% if s.error %}: {{ s.error }}{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{{ ui.delete_dialog() }}
+{% endblock %}
