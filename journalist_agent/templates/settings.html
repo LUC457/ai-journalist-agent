@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Settings | AI Journalist Agent{% endblock %}
+{% macro key_field(name, label, connected, provider, where, href) %}
+<section class="stack-tight">
+  <h2>{{ label }}</h2>
+  <p>{{ caller() }} <a href="{{ href }}" target="_blank" rel="noopener noreferrer">{{ where }}</a></p>
+  <div class="field">
+    <label for="{{ name }}">{{ "Replace the key" if connected else "Key" }}</label>
+    <input type="password" id="{{ name }}" name="{{ name }}" autocomplete="off" spellcheck="false" aria-describedby="{{ name }}-state {{ name }}-error">
+    <p class="error" id="{{ name }}-error" hidden></p>
+  </div>
+  <div class="row" id="{{ name }}-state">
+    {% if connected %}<span class="is-blue">{{ ui.icon("check") }} A key is saved</span>
+    <button class="button" type="button" data-test="{{ provider }}">Test it</button>
+    <button class="button button-plain" type="button" data-remove-key="{{ name }}">Remove</button>
+    {% else %}<span class="is-red">{{ ui.icon("query") }} No key yet</span>{% endif %}
+    <span role="status" data-test-result="{{ provider }}"></span>
+  </div>
+</section>
+{% endmacro %}
+{% block main %}
+<div class="page-head"><h1>Settings</h1><p>The agent uses your own accounts for writing and searching. You pay those services directly. Check their sites for current free allowances.</p></div>
+<form class="sheet prose stack" id="settings-form" novalidate>
+  <div class="notice notice-red" id="form-error" role="alert" tabindex="-1" hidden></div>
+  {% call key_field("google_api_key", "Gemini, for writing", has_model, "gemini", "Get a key from Google AI Studio", "https://aistudio.google.com/apikey") %}Google's AI model plans, writes and checks each story.{% endcall %}
+  {% call key_field("serpapi_api_key", "SerpAPI, for searching", has_search, "serpapi", "Get a key from SerpAPI", "https://serpapi.com/manage-api-key") %}Finds pages on Google. Each story uses three searches.{% endcall %}
+  <section class="field">
+    <label for="gemini_model_id">Gemini model</label>
+    <input type="text" id="gemini_model_id" name="gemini_model_id" value="{{ config.gemini_model_id }}" spellcheck="false" aria-describedby="model-hint gemini_model_id-error">
+    <p class="hint" id="model-hint">The default is fast and cheap. A larger model writes better and costs more.</p>
+    <p class="error" id="gemini_model_id-error" hidden></p>
+  </section>
+  <label class="check"><input type="checkbox" name="remember" checked><span><strong>Remember these on this computer</strong><br><span class="hint">Saved in the app's .env file. Otherwise they are forgotten when the app closes.</span></span></label>
+  <div class="row"><button class="button button-main" type="submit">Save settings</button></div>
+</form>
+{% endblock %}

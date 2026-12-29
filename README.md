@@ -1,124 +1,139 @@
 # AI Journalist Agent
 
-**Autonomous multi-agent research, source-grounded journalism, and automated editorial evaluation**
+**Give it a topic. Get an article with its evidence.**
 
-AI Journalist Agent is a general-purpose editorial workspace for researching, drafting, and checking stories across technology, policy, business, science, culture, and other beats. Specialist Gemini agents plan research, search and scrape sources, produce structured articles, and audit factual claims before evaluation.
+AI Journalist Agent researches the web, writes the story, and then checks every statement against the page it came from. Statements backed by a source get a blue line. Statements that need a person get a red one, with the reason beside them.
 
-## Features
+![A finished story, with margin notes showing which source backs each statement](docs/images/story.png)
 
-- **Flexible editorial briefs:** choose a category, article format, tone, and target length from 300 to 1,200 words.
-- **Research with provenance:** Gemini expands the story angle; SerpAPI retrieves search results; Newspaper4k extracts article text and metadata.
-- **Structured writing and editing:** Pydantic contracts keep article sections, claims, citations, and verification notes machine-readable.
-- **Citation allowlisting:** the editor limits claim citations and inline Markdown links to successfully scraped search sources.
-- **Failure transparency:** paywalled, empty, and failed source pages are identified; unavailable search expansion falls back to general-purpose research queries.
-- **Automated evaluation:** an optional Gemini judge scores factual grounding and readability; deterministic checks score citation coverage, headline structure, and length compliance.
-- **Editorial dashboard:** inspect source status, claim audits, historical scores, coverage, run counts, and latency.
-- **Dark newsroom UI:** Streamlit's dark theme is customized with a high-contrast editorial palette.
+## Why it is different
 
-## Architecture
+AI writing tools produce confident text, and it is hard to tell which parts are real. Here, the checking is done by ordinary code as well as by AI:
 
-```text
-app.py
-  └── src/pipeline.py
-        ├── src/agents/researcher.py  ── Gemini query planning + SerpAPI/Newspaper4k
-        ├── src/agents/writer.py      ── structured, source-grounded article draft
-        ├── src/agents/editor.py      ── fact-check + citation allowlist
-        └── src/evals/evaluator.py    ── LLM judge + deterministic metrics
+- **Quotations** must match the source word for word. If they do not, you see the real wording.
+- **Figures and dates** must appear in the cited source.
+- **Supporting passages** must exist in the source. A model cannot vouch for itself.
+- **Links cannot be invented.** The model cites sources by number and the app adds the addresses.
+- **Your edits are checked too.** Change a number and the check runs again.
 
-src/config.py     Environment settings, Gemini config, retries/backoff
-src/schemas.py    Pydantic contracts shared by agents and UI
-tests/            Offline tests; no API keys or provider calls needed
-```
+## Who it is for
 
-### Editorial workflow
+- Small newsrooms and newsletter writers who need sourced first drafts
+- Communications and research teams who brief others on current topics
+- Anyone who has to show where a claim came from
 
-1. The researcher expands a story angle into varied search queries, favoring primary records, reputable reporting, data, and relevant context.
-2. SerpAPI results are validated and deduplicated. Newspaper4k extracts readable pages and records access or extraction failures.
-3. The writer returns a typed article with sections, material claims, source URLs, inline citations, and uncertainty notes.
-4. The editor checks claims against scraped excerpts, flags unsupported claims, and strips inline citation links outside the source allowlist.
-5. The evaluator writes a JSONL report to `eval_results/runs.jsonl`; the dashboard reads the same history.
+## What you get
 
-## Editorial formats and categories
+| | |
+|---|---|
+| **Four formats** | Breaking news brief, investigative feature, analytical explainer, executive briefing |
+| **Your own sources** | Paste up to five links for the agent to read first |
+| **Live progress** | See each step as it happens, and stop at any time |
+| **Editing** | Rewrite the article, sign off statements you have checked, or go back to the original |
+| **Downloads** | Word, web page or Markdown, with the source list included |
+| **History** | Every story is saved on your computer with its sources and checks |
 
-Formats: **Breaking News Brief**, **Investigative Feature**, **Analytical Explainer**, and **Executive Briefing**.
+## Start
 
-Categories: **General News**, **Technology & AI**, **Business & Economy**, **Science & Health**, **Policy & World Affairs**, and **Culture**.
+You need Python 3.11 or newer.
 
-Tones: **Neutral Wire Style**, **Analytical**, and **Accessible Explainer**.
-
-## Evaluation methodology
-
-All quality scores use a 1–5 scale:
-
-| Metric | Evaluation |
-| --- | --- |
-| Factual grounding | Gemini judge compares claims with scraped excerpts. If unavailable, the verified-claim share supplies a deterministic fallback. |
-| Citation coverage | Deterministic percentage of claims citing at least one successfully scraped URL, mapped to a 1–5 score. |
-| Readability & structure | Gemini judge plus deterministic checks for headline clarity, summary, sections, and requested word-count range. |
-
-Each persisted report also includes category, format, word count, latency, judge status, rationales, and deterministic checks. Rate-limited model calls use exponential backoff; if the judge remains unavailable, the app records the error type and retains deterministic scores.
-
-### Sample benchmark reporting
-
-No live-provider benchmark is claimed in this checkout because valid API credentials and a controlled evaluation corpus are not stored here. The dashboard reports actual runs after generation. Offline tests use a synthetic example with two claims and one cited claim (50% citation coverage); that verifies scoring behavior and is not a quality or latency benchmark.
-
-## Setup
-
-### 1. Create a virtual environment and install dependencies
-
-Use Python 3.11 or newer. From this directory in PowerShell:
+**Windows (PowerShell)**
 
 ```powershell
-python -m venv C:\editorial-studio-venv
-& 'C:\editorial-studio-venv\Scripts\Activate.ps1'
-python -m pip install -r requirements.txt
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m journalist_agent
 ```
 
-A short virtual-environment path avoids Windows path-length issues with deeply nested package assets.
+**Mac or Linux**
 
-### 2. Configure provider keys
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m journalist_agent
+```
 
-Copy the example file and add your API keys to `.env`:
+The app opens at <http://localhost:8600>. Choose **Watch a demo story** to try it without any keys. The demo uses an invented town and prepared text, and says so on every page.
+
+If Windows reports that a file name is too long, move the project to a shorter path such as `C:\journalist`.
+
+## Connect your accounts
+
+Live stories use two services, with your own accounts:
+
+| Service | Used for | Get a key |
+|---|---|---|
+| Google Gemini | Planning, writing, editing, scoring | [Google AI Studio](https://aistudio.google.com/apikey) |
+| SerpAPI | Google search results | [SerpAPI dashboard](https://serpapi.com/manage-api-key) |
+
+Paste them into **Settings** and press **Test it**. The tests are free. You can also add them by hand, as described below.
+
+One story uses three searches and four Gemini requests, plus retries if a service is busy. Without a SerpAPI key, the app can still write from links you paste.
+
+## Where keys and secrets go
+
+Every secret belongs in one file named `.env`, in the main project folder. Git ignores that file, so it is never uploaded.
+
+| Secret | Name in `.env` | Needed for |
+|---|---|---|
+| Gemini key | `GOOGLE_API_KEY` | Writing live stories |
+| SerpAPI key | `SERPAPI_API_KEY` | Searching the web |
+| App password | `APP_PASSWORD` | Only if other computers can reach the app |
+
+To create it by hand, copy the example and replace the placeholder values:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Then replace the placeholder values in `.env`. The active Gemini model can optionally be set with `GEMINI_MODEL_ID`.
-The sidebar indicates whether each key came from `.env` or was entered manually. `.env` is ignored by Git; never commit provider credentials. Model availability and quotas are controlled by Google, while search usage follows SerpAPI's plan and limits.
+On Mac or Linux, use `cp .env.example .env`. The Settings page writes the two keys to the same file if you leave the option to save them switched on.
 
-Optional resilience settings:
+- **Keep `.env.example` as it is.** It is public and holds placeholders only.
+- **Never put a key in the code**, a test, a screenshot or a GitHub issue.
+- **On a hosted server**, set the same names as environment variables in the host's secret settings. They take priority over `.env`.
+- **If a key is ever exposed**, delete it on the provider's website and create a new one. Removing it from the code is not enough, because Git keeps old versions.
 
-```env
-RATE_LIMIT_RETRIES=3
-RETRY_BACKOFF_SECONDS=1
-RETRY_MAX_BACKOFF_SECONDS=12
-REQUEST_TIMEOUT_SECONDS=15
-MAX_SEARCH_RESULTS=8
+Saved stories are in `data/stories.db`, which Git also ignores. No keys are stored there.
+
+## What it cannot do
+
+- It shows that a source says something. It cannot show that the source is right.
+- It does not read PDFs, videos, social media or pages behind a paywall. Some news sites block automated reading.
+- It can miss context or choose a weak source. A person should read every article before it is published.
+- Stories that could harm someone's reputation need human judgement, and possibly legal advice.
+
+## Privacy and safety
+
+- Stories and keys stay on the computer running the app. Keys are never sent to the browser.
+- Topics, instructions and source text go to Google. Search phrases go to SerpAPI.
+- The app is only reachable from your own computer. It refuses to open to a network without a password.
+
+## For developers
+
+```text
+journalist_agent/      The app
+  agents/              Researcher, page reader, writer and editor
+  templates/, static/  Pages, styles, script and fonts
+  config.py            Reads settings and keys from .env
+  server.py            Web pages and form handling
+  pipeline.py          Runs one story from topic to checked article
+  verification.py      Checks figures, quotations and passages in code
+tests/                 Tests, which need no keys
+docs/                  Architecture notes and screenshots
+.env.example           Template for your own .env file
 ```
 
-### 3. Run tests and launch
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together.
 
-```powershell
-python -m pytest -q
-python -m streamlit run app.py
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest
+python -m ruff check .
+python -m mypy
 ```
 
-The app presents **Newsroom & Article Generator**, **Source & Fact Verification**, and **Evaluation Dashboard** tabs. Article generation requires valid Google AI Studio and SerpAPI credentials; unit tests run offline.
+The tests need no keys and make no outside requests.
 
-## Trust and editorial limitations
+## Licence
 
-- Generated text is an editorial draft, not independent confirmation. Verify important claims against the cited source pages before publication.
-- Search results may be stale, incomplete, or inaccessible. These cases are shown in the source audit.
-- Unsupported, disputed, or uncorroborated claims should remain flagged rather than presented as fact.
-- The LLM-as-judge score is a quality signal, not a guarantee of accuracy.
-- Prefer original reporting and link to source material rather than reproducing it.
-
-## Development
-
-```powershell
-python -m pytest -q
-python -m py_compile app.py src\config.py src\schemas.py src\pipeline.py
-```
-
-Evaluation logs are stored locally at `eval_results/runs.jsonl` and excluded from version control.
+MIT. See [LICENSE](LICENSE). The bundled fonts, Libre Franklin and Newsreader, use the SIL Open Font License.

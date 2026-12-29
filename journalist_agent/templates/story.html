@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}{{ draft.headline }} | AI Journalist Agent{% endblock %}
+{% block main %}
+{% set total = draft.claims|length %}
+{% set open = draft.open_claims|length %}
+<div id="story" data-story="{{ story.id }}">
+  {% if story.mode == "demo" %}<div class="notice notice-demo"><p><strong>Demo story.</strong> The town, people and sources are invented, and the writing was prepared in advance. The source checks are real.</p></div><br>{% endif %}
+
+  <div class="story-bar">
+    <p class="verdict" id="verdict">
+      {% if not draft.fact_checked %}<span class="is-red">The fact-check did not finish. Check everything before using this.</span>
+      {% elif not total %}<span class="is-red">No statements were listed for checking. Read this one closely.</span>
+      {% elif open %}{{ total - open }} of {{ total }} statements hold up. <span class="is-red">{{ open }} {{ "needs" if open == 1 else "need" }} checking.</span>
+      {% else %}All {{ total }} statements are backed by a source or checked by you.{% endif %}
+    </p>
+    <div class="row">
+      {% if open %}<button class="button" type="button" data-next-open>Show what to check</button>{% endif %}
+      <button class="button" type="button" data-edit>{{ ui.icon("edit") }} Edit</button>
+      <button class="button" type="button" data-copy>{{ ui.icon("copy") }} Copy</button>
+      <details class="menu">
+        <summary class="button">{{ ui.icon("download") }} Download</summary>
+        <div>
+          <a href="/api/stories/{{ story.id }}/export/docx" download>Word document</a>
+          <a href="/api/stories/{{ story.id }}/export/html" download>Web page</a>
+          <a href="/api/stories/{{ story.id }}/export/md" download>Markdown</a>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Story">
+    <button role="tab" id="tab-article" aria-controls="panel-article" aria-selected="true">Article</button>
+    <button role="tab" id="tab-sources" aria-controls="panel-sources" aria-selected="false" tabindex="-1">Sources ({{ by_id|length }})</button>
+    <button role="tab" id="tab-report" aria-controls="panel-report" aria-selected="false" tabindex="-1">Report</button>
+  </div>
+
+  <section id="panel-article" role="tabpanel" aria-labelledby="tab-article">
+    <article class="proof" id="proof">
+      <div class="proof-row"><div class="proof-text"><h1>{{ draft.headline }}</h1></div></div>
+      {% for block in blocks %}
+      <div class="proof-row">
+        <div class="proof-text">
+          {% if block.kind == "summary" %}<p class="proof-summary">{{ block.html|safe }}</p>
+          {% elif block.kind == "heading" %}<h2>{{ block.html|safe }}</h2>
+          {% elif block.kind == "bullet" %}<ul><li>{{ block.html|safe }}</li></ul>
+          {% elif block.kind == "quote" %}<blockquote><p>{{ block.html|safe }}</p></blockquote>
+          {% else %}<p>{{ block.html|safe }}</p>{% endif %}
+        </div>
+        {% if block.claims %}<div class="notes" role="group" aria-label="Notes on this paragraph">{% for claim in block.claims %}{{ ui.note(claim, by_id) }}{% endfor %}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </article>
+    {% if unplaced %}
+    <section class="unplaced">
+      <h2>Statements no longer in the text</h2>
+      <p class="soft">These were checked, but the wording has since changed or could not be matched to a sentence.</p>
+      {% for claim in unplaced %}{{ ui.note(claim, by_id) }}{% if claim.state != "changed" %}<p class="small soft">“{{ claim.claim }}”</p>{% endif %}{% endfor %}
+    </section>
+    {% endif %}
+
+    <div class="columns" id="edit-view" hidden>
+    <form class="sheet editor" id="edit-form" novalidate>
+      <div class="notice notice-red" id="form-error" role="alert" tabindex="-1" hidden></div>
+      <div class="field"><label for="headline">Headline</label><input type="text" id="headline" name="headline" maxlength="300" value="{{ draft.headline }}"><p class="error" id="headline-error" hidden></p></div>
+      <div class="field"><label for="summary">Summary</label><textarea id="summary" name="summary" rows="3" maxlength="2000">{{ draft.summary }}</textarea></div>
+      <div class="field">
+        <label for="body">Article</label>
+        <textarea id="body" name="body" rows="24" aria-describedby="body-hint body-error">{{ draft.body_markdown }}</textarea>
+        <p class="hint" id="body-hint">[S1] means source 1. Keep it beside the fact it supports. Start a heading with ##.</p>
+        <p class="error" id="body-error" hidden></p>
+      </div>
+      <p class="soft">Saving runs the source checks again on your version.</p>
+      <div class="row">
+        <button class="button button-main" type="submit">Save changes</button>
+        <button class="button" type="button" data-cancel-edit>Cancel</button>
+        {% if edited %}<button class="button button-plain" type="button" data-restore>Go back to the agent's version</button>{% endif %}
+      </div>
+    </form>
+    <aside class="stack">
+      <section><h2>Source numbers</h2><ul class="stack-tight">{% for id, s in by_id.items() %}<li><strong>[{{ id }}]</strong> <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title or s.domain }}</a></li>{% endfor %}</ul></section>
+      {% if open %}<section><h2>Still to check</h2><ul class="stack-tight">{% for c in draft.open_claims %}<li><strong>{{ c.claim }}</strong>{% for reason in c.reasons %}<br><span class="soft">{{ reason }}</span>{% endfor %}</li>{% endfor %}</ul></section>{% endif %}
+    </aside>
+    </div>
+  </section>
+
+  <section id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" hidden>
+    <div class="columns">
+      <ul class="list">
+        {% for s in sources %}
+        <li class="source{% if not s.id %} source-off{% endif %}"{% if s.id %} id="source-{{ s.id }}" tabindex="-1"{% endif %}>
+          <span class="source-id">{% if s.id %}{{ s.id[1:] }}{% else %}{{ ui.icon("minus") }}<span hidden>Not used</span>{% endif %}</span>
+          <div>
+            <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title or s.domain }}</a>
+            <p class="soft small">{{ s.domain }}{% if s.published_at %}, published {{ s.published_at.strftime("%d %B %Y").lstrip("0") }}{% elif s.id %}, no date found{% endif %}{% if s.provided_by_user %}, added by you{% endif %}</p>
+            {% if s.error %}<p class="small">Not used. {{ s.error }}</p>{% endif %}
+            {% if s.text %}<details class="more"><summary class="small">Read the text the agent used {{ ui.icon("chevron") }}</summary><div class="source-text" tabindex="0">{{ s.text }}</div></details>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      <aside class="stack">
+        {% if story.research.queries %}<section class="stack-tight"><h2>What it searched for</h2><ul class="bullets">{% for q in story.research.queries %}<li>{{ q }}</li>{% endfor %}</ul></section>{% endif %}
+        {% if story.research.issues %}<section class="stack-tight"><h2>Problems during research</h2><ul class="bullets">{% for issue in story.research.issues %}<li>{{ issue }}</li>{% endfor %}</ul></section>{% endif %}
+      </aside>
+    </div>
+  </section>
+
+  <section id="panel-report" role="tabpanel" aria-labelledby="tab-report" hidden>
+    {% set e = story.evaluation %}
+    <div class="columns">
+      <div class="stack">
+        {% if draft.editorial_notes %}<section class="stack-tight"><h2>Notes from the writer</h2><ul class="bullets">{% for n in draft.editorial_notes %}<li>{{ n }}</li>{% endfor %}</ul></section>{% endif %}
+        <section>
+          <h2>Corrections made during the check</h2>
+          {% for c in draft.corrections %}<div class="change"><p><del>{{ c.before|inline|safe }}</del></p><p><ins>{{ c.after|inline|safe }}</ins></p>{% if c.reason %}<p class="soft">{{ c.reason }}</p>{% endif %}</div>
+          {% else %}<p class="soft">None.</p>{% endfor %}
+        </section>
+        {% if e %}
+        <section>
+          <h2>A second opinion</h2>
+          {% if e.judge_used %}
+          <p class="soft">{% if story.mode == "demo" %}Prepared in advance for this demo.{% else %}A separate AI review of the first version. Treat it as an opinion, not proof.{% endif %}</p><br>
+          <div class="score"><b>{{ e.scores.factual_grounding }}<small> / 5</small></b><div><h3>Faithful to the sources</h3><p>{{ e.rationales.factual_grounding }}</p></div></div>
+          <div class="score"><b>{{ e.scores.readability_structure }}<small> / 5</small></b><div><h3>Clear and well ordered</h3><p>{{ e.rationales.readability_structure }}</p></div></div>
+          {% else %}<p>The AI review did not run. {{ e.judge_error or "" }}</p>{% endif %}
+        </section>
+        {% endif %}
+      </div>
+      <aside class="stack">
+        {% if e %}
+        <section class="stack-tight"><h2>Checks</h2><ul>
+          {% set c = e.deterministic_checks %}
+          {% for ok, text in [
+            (e.claims_supported == e.claims_total and e.claims_total > 0, e.claims_supported ~ " of " ~ e.claims_total ~ " statements backed by a source"),
+            (c.length_on_target, "{:,}".format(c.word_count) ~ " words, asked for " ~ "{:,}".format(c.target_word_count)),
+            (c.headline_length, "Headline between 3 and 16 words"),
+            (c.summary_present, "Has a summary"),
+            (c.has_sections, "Split into sections")] %}
+          <li class="tick"><span class="{{ "is-blue" if ok else "is-red" }}">{{ ui.icon("check" if ok else "query") }}</span><span>{{ text }}{% if not ok %} <span class="soft">(look at this)</span>{% endif %}</span></li>
+          {% endfor %}
+        </ul></section>
+        {% endif %}
+        <section class="stack-tight"><h2>The brief</h2>
+          <p>{{ story.brief.topic }}</p>
+          {% if story.brief.notes %}<p class="soft">{{ story.brief.notes }}</p>{% endif %}
+          <p class="soft small">{{ story.brief.format.value }}, {{ story.brief.tone.value|lower }}. {{ ui.when(story.created_at) }}{% if story.model_id %}. Written with {{ story.model_id }}{% endif %}{% if e and story.mode == "live" %} in {{ (e.latency_ms / 1000)|round|int }} seconds{% endif %}.</p>
+          {% if story.mode == "live" %}<p><a href="/?again={{ story.id }}">Start a new story from this brief</a></p>{% endif %}
+          <p><button class="link-button" type="button" data-delete="{{ story.id }}">Delete this story</button></p>
+        </section>
+      </aside>
+    </div>
+  </section>
+</div>
+{{ ui.delete_dialog() }}
+{% endblock %}

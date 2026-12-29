@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Guide | AI Journalist Agent{% endblock %}
+{% block main %}
+<div class="page-head"><h1>How it works</h1><p>Six steps from a topic to an article you can check.</p></div>
+<ol class="stages">
+  {% for title, text in [
+    ("Plan", "It writes three searches: the latest reporting, primary sources, and other points of view."),
+    ("Search", "It takes results from all three in turn, with no more than two pages from any one website."),
+    ("Read", "It opens the pages and keeps the article text. Pages behind paywalls are listed but never used."),
+    ("Write", "It drafts from those pages only. It cites sources by number, and the app adds the links, so a link cannot be invented."),
+    ("Check", "An editor compares each statement with the sources and corrects mistakes. Then the app itself looks for the supporting passage, every figure and every quotation in the source text. This part is ordinary code, not AI."),
+    ("Score", "A separate AI review rates how faithful and readable the article is.")] %}
+  <li class="stage stage-done"><span class="stage-dot">{{ loop.index }}</span><div><h2>{{ title }}</h2><p>{{ text }}</p></div></li>
+  {% endfor %}
+</ol>
+<div class="prose stack">
+  <section><h2>What the marks mean</h2>
+    <ul class="sample-key">
+      <li><span class="is-blue">{{ ui.icon("check") }}</span><span><strong>Backed by a source.</strong> The passage and every figure were found in the source text.</span></li>
+      <li><span class="is-red">{{ ui.icon("query") }}</span><span><strong>Needs checking.</strong> Something was missing or did not match. The note says what.</span></li>
+      <li><span class="is-red">{{ ui.icon("query") }}</span><span><strong>Changed since the check.</strong> You edited the sentence, so the earlier check no longer covers it.</span></li>
+      <li><span class="is-blue">{{ ui.icon("person") }}</span><span><strong>Checked by you.</strong> You confirmed it yourself.</span></li>
+    </ul></section>
+  <section><h2>What it cannot do</h2>
+    <ul class="bullets">
+      <li>It cannot tell you a source is right. “Backed by a source” means the source says it, not that it is true.</li>
+      <li>It does not interview people, open paywalled pages, or read PDFs, videos or social media posts.</li>
+      <li>It can miss context or pick a weak source. Read the article and its sources before you publish.</li>
+      <li>Stories about private individuals, or claims that could damage someone, need a person's judgement and possibly a lawyer's.</li>
+    </ul></section>
+  <section><h2>Where your information goes</h2>
+    <ul class="bullets">
+      <li>Stories and keys stay on the computer running this app.</li>
+      <li>Your topic, instructions and the source text are sent to Google's Gemini service. Search phrases are sent to SerpAPI.</li>
+      <li>The websites being read see a visit from this computer.</li>
+    </ul></section>
+</div>
+{% endblock %}

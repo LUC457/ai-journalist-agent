@@ -1,0 +1,59 @@
+{% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="/static/icons.svg#{{ name }}"/></svg>{% endmacro %}
+
+{% macro story_state(s) %}
+{%- if s.status == "running" %}Being written now
+{%- elif s.status == "failed" %}<span class="is-red">Could not be finished</span>
+{%- elif s.status == "cancelled" %}Stopped
+{%- elif s.draft and s.draft.open_claims %}<span class="is-red">{{ s.draft.open_claims|length }} to check</span>
+{%- else %}<span class="is-blue">All statements backed</span>
+{%- endif %}
+{% endmacro %}
+
+{% macro when(moment) %}<time datetime="{{ moment.isoformat() }}">{{ moment.astimezone().strftime("%d %b %Y, %H:%M").lstrip("0") }}</time>{% endmacro %}
+
+{% macro note(claim, by_id) %}
+{% set state = claim.state %}
+<div class="note note-{{ state }}" id="note-{{ claim.id }}" data-claim="{{ claim.id }}">
+  {% if state in ("supported", "reviewed") %}
+  <details>
+    <summary>{{ icon("person" if state == "reviewed" else "check") }}<span>
+      {%- if state == "reviewed" %}Checked by you
+      {%- else %}{% for id in claim.evidence|selectattr("found")|map(attribute="source_id")|unique %}{{ ", " if not loop.first }}{{ by_id[id].title or by_id[id].domain }}{% endfor %}
+      {%- endif %}</span></summary>
+    <div class="note-body">
+      {{ evidence(claim, by_id) }}
+      {% if claim.note %}<p>{{ claim.note }}</p>{% endif %}
+      {% if state == "reviewed" %}
+      {% for reason in claim.reasons %}<p class="soft">{{ reason }}</p>{% endfor %}
+      <button class="link-button" type="button" data-review="{{ claim.id }}" data-value="false">Undo my check</button>
+      {% endif %}
+    </div>
+  </details>
+  {% else %}
+  <p class="note-title">{{ icon("query") }}<span>{{ "Changed since the check" if state == "changed" else "Needs checking" }}</span></p>
+  <div class="note-body">
+    {% if state == "changed" %}<p>The original read: “{{ claim.claim }}”</p>{% endif %}
+    {% for reason in claim.reasons if state == "open" %}<p>{{ reason }}</p>{% endfor %}
+    {{ evidence(claim, by_id) }}
+    <button class="link-button" type="button" data-review="{{ claim.id }}" data-value="true">I have checked this</button>
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro evidence(claim, by_id) %}
+{% for item in claim.evidence if item.found and item.source_id in by_id %}
+<p><q>{{ item.quote }}</q><br><a class="small" href="#source-{{ item.source_id }}">Source {{ item.source_id[1:] }}, {{ by_id[item.source_id].domain }}</a></p>
+{% endfor %}
+{% endmacro %}
+
+{% macro delete_dialog() %}
+<dialog id="delete-dialog" aria-labelledby="delete-title">
+  <h2 id="delete-title">Delete this story?</h2>
+  <p>The article, its sources and its checks will be removed from this computer. This cannot be undone.</p>
+  <div class="row">
+    <button class="button button-danger" type="button" data-confirm-delete>Delete story</button>
+    <button class="button" type="button" data-close-dialog>Keep it</button>
+  </div>
+</dialog>
+{% endmacro %}

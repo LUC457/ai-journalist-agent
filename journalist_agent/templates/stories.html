@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Stories | AI Journalist Agent{% endblock %}
+{% block main %}
+<div class="page-head"><h1>Stories</h1>{% if stories %}<p>Everything you have written, saved on this computer.</p>{% endif %}</div>
+{% if stories %}
+<div class="field prose"><label for="filter">Find a story</label><input type="search" id="filter" autocomplete="off"></div><br>
+<ul class="list" id="story-list">
+  {% for s in stories %}
+  <li class="story-row" data-text="{{ (s.title ~ " " ~ s.brief.topic ~ " " ~ s.brief.category.value)|lower }}">
+    <a class="entry" href="/stories/{{ s.id }}"><strong>{{ s.title }}</strong>
+      <span class="soft small">{{ ui.when(s.created_at) }}, {{ s.brief.format.value|lower }}{% if s.mode == "demo" %}, demo{% endif %}</span>
+      <span class="small">{{ ui.story_state(s) }}</span></a>
+    {% if s.status != "running" %}<button class="icon-button" type="button" data-delete="{{ s.id }}" aria-label="Delete “{{ s.title }}”">{{ ui.icon("trash") }}</button>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+<p id="no-match" class="soft" role="status" hidden>No story matches that.</p>
+{% else %}
+<div class="empty"><h2>No stories yet</h2><p>Finished articles are kept here with their sources and checks, so you can come back and edit them.</p><div class="row"><a class="button button-main" href="/">Write a story</a><button class="button" type="button" data-demo>Watch a demo story</button></div></div>
+{% endif %}
+{{ ui.delete_dialog() }}
+{% endblock %}

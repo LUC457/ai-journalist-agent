@@ -1,0 +1,25 @@
+{% import "_macros.html" as ui %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AI Journalist Agent{% endblock %}</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css?v={{ assets }}">
+  <script type="module" src="/static/app.js?v={{ assets }}"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="/"><img src="/static/favicon.svg" alt="">AI Journalist Agent</a>
+    <nav aria-label="Main">
+      {% for key, href, label in [("write", "/", "Write"), ("stories", "/stories", "Stories"), ("quality", "/quality", "Quality"), ("guide", "/guide", "Guide"), ("settings", "/settings", "Settings")] %}
+      <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}{% if key == "guide" %} class="push"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+  <main id="main" tabindex="-1">{% block main %}{% endblock %}</main>
+</body>
+</html>
